@@ -5,21 +5,17 @@ import com.jme3.app.state.BaseAppState;
 import com.jme3.input.InputManager;
 import com.jme3.input.KeyInput;
 import com.jme3.input.MouseInput;
-import com.jme3.input.TouchInput;
 import com.jme3.input.controls.ActionListener;
 import com.jme3.input.controls.KeyTrigger;
 import com.jme3.input.controls.MouseButtonTrigger;
-import com.jme3.input.controls.TouchListener;
-import com.jme3.input.controls.TouchTrigger;
-import com.jme3.input.event.TouchEvent;
 import com.jme3.math.FastMath;
 
 /**
- * Converts keys, mouse presses and independent fingers into helm, brake and throttle requests.
+ * Combines keyboard, mouse and controller inputs into helm, brake and throttle requests.
  */
-final class RaceInputState extends BaseAppState implements ActionListener, TouchListener {
+final class RaceInputState extends BaseAppState implements ActionListener {
     private static final String[] ACTIONS = { "left", "right", "boost", "brake", "flip", "pause", "reset",
-            "go", "pointer", "steer" };
+            "go", "pointer" };
     private InputManager inputManager;
     private RaceState race;
     private RaceHud hud;
@@ -31,10 +27,7 @@ final class RaceInputState extends BaseAppState implements ActionListener, Touch
     private boolean boost;
     private boolean brake;
     private boolean pointer;
-    private int helmFinger = -1;
-    private int brakeFinger = -1;
-    private int boostFinger = -1;
-    private float touchX;
+    private RaceGamepad pad;
 
     @Override
     protected void initialize(Application app) {
@@ -55,14 +48,18 @@ final class RaceInputState extends BaseAppState implements ActionListener, Touch
         bind("go", KeyInput.KEY_RETURN);
         inputManager.addMapping("pointer", new MouseButtonTrigger(MouseInput.BUTTON_LEFT));
         inputManager.addListener(this, "pointer");
-        if (getApplication().getContext().getTouchInput() != null) {
-            inputManager.addMapping("steer", new TouchTrigger(TouchInput.ALL));
-            inputManager.addListener(this, "steer");
-        }
+        pad = new RaceGamepad(inputManager, race, getApplication().getContext().getTouchInput() != null);
+    }
+
+    @Override
+    public void update(float tpf) {
+        pad.update();
     }
 
     @Override
     protected void onDisable() {
+        pad.detach();
+        pad = null;
         inputManager.removeListener(this);
         for (String action : ACTIONS) {
             if (inputManager.hasMapping(action)) {
@@ -81,7 +78,9 @@ final class RaceInputState extends BaseAppState implements ActionListener, Touch
 
     void clear() {
         left = right = pointer = boost = brake = braking = throttle = false;
-        helmFinger = brakeFinger = boostFinger = -1;
+        if (pad != null) {
+            pad.clear();
+        }
         turn = 0;
     }
 
@@ -142,71 +141,21 @@ final class RaceInputState extends BaseAppState implements ActionListener, Touch
         }
     }
 
-    @Override
-    public void onTouch(String name, TouchEvent event, float tpf) {
-        int id = event.getPointerId();
-        switch (event.getType()) {
-            case DOWN:
-                if (!race.isRunningRace() || race.isRacePaused()) {
-                    break;
-                }
-                float px = event.getX();
-                float py = event.getY();
-                // Capture each control independently until its own pointer lifts.
-                if (hud.onBrake(px, py)) {
-                    if (brakeFinger < 0) {
-                        brakeFinger = id;
-                    }
-                } else if (hud.onFlip(px, py)) {
-                    // Lemur owns the flip button.
-                    break;
-                } else if (hud.onBoost(px, py) || Math.abs(px / width() - .5f) <= .1f) {
-                    if (boostFinger < 0) {
-                        boostFinger = id;
-                    }
-                } else if (helmFinger < 0) {
-                    helmFinger = id;
-                    touchX = px;
-                }
-                break;
-            case MOVE:
-                if (id == helmFinger) {
-                    touchX = event.getX();
-                }
-                break;
-            case UP:
-                if (id == helmFinger) {
-                    helmFinger = -1;
-                }
-                if (id == brakeFinger) {
-                    brakeFinger = -1;
-                }
-                if (id == boostFinger) {
-                    boostFinger = -1;
-                }
-                break;
-            default:
-                break;
-        }
-    }
-
     /**
      * Resolves the latest pointer position against the Lemur controls before each physics tick.
      */
     void sample() {
         float mx = inputManager.getCursorPosition().x;
         float my = inputManager.getCursorPosition().y;
-        float px = helmFinger == -1 ? mx : touchX;
-        boolean pressingBrake = brakeFinger >= 0 || pointer && hud.onBrake(mx, my);
-        boolean steer = helmFinger >= 0
-                || pointer && !pressingBrake && !hud.onFlip(mx, my) && !hud.onBoost(mx, my);
-        turn = (right ? 1 : 0) - (left ? 1 : 0);
+        boolean pressingBrake = pointer && hud.onBrake(mx, my);
+        boolean steer = pointer && !pressingBrake && !hud.onFlip(mx, my);
+        turn = left == right ? pad.steering() : left ? -1 : 1;
         if (steer) {
-            float offset = px / width() - .5f;
+            float offset = mx / width() - .5f;
             turn = Math.signum(offset) * FastMath.clamp((Math.abs(offset) - .1f) / .21f, 0, 1);
         }
-        braking = brake || pressingBrake;
-        throttle = boost || boostFinger >= 0 || pointer && (hud.onBoost(mx, my) || steer && turn == 0);
+        braking = brake || pad.braking() || pressingBrake;
+        throttle = boost || pad.boosting() || steer && turn == 0;
     }
 
     float steering() {

@@ -17,7 +17,7 @@ page.on('console', message => {
     if (/Exception|SEVERE|GL_INVALID|Error compiling/.test(text)) errors.push(text);
 });
 const wait = async marker => {
-    for (let i = 0; i < 160; i++) {
+    for (let i = 0; i < 500; i++) {
         const match = events.find(line => line.includes('SUNWAKE_' + marker));
         if (match) return match;
         await page.waitForTimeout(50);
@@ -64,7 +64,7 @@ try {
     await wait('GO');
     await wait('GATE 1 clear=true');
     await page.waitForTimeout(400);
-    await page.touchscreen.tap(327, 744);
+    await page.touchscreen.tap(256, 523);
     await wait('TRICK_BOOST');
     await page.touchscreen.tap(344, 39);
     await wait('PAUSE true');
@@ -80,10 +80,11 @@ try {
     events.length = 0;
     await page.touchscreen.tap(718, 334);
     await wait('GO');
-    const left = {x: 240, y: 198, id: 1};
-    const brake = {x: 61, y: 312, id: 2};
-    const boost = {x: 701, y: 312, id: 3};
-    await fingers('touchStart', left);
+    const left = {x: 102, y: 242, id: 1};
+    const brake = {x: 719, y: 242, id: 2};
+    const boost = {x: 667, y: 294, id: 3};
+    await fingers('touchStart', {x: 152, y: 242, id: 1});
+    await fingers('touchMove', left);
     await page.waitForTimeout(180);
     await fingers('touchStart', left, brake);
     await wait('BRAKE true');

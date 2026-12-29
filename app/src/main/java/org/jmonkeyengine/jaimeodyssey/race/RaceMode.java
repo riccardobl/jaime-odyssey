@@ -45,7 +45,7 @@ public final class RaceMode extends CompositeAppState {
     }
 
     /**
-     * Clears held keys and touch contacts on the application thread after losing focus.
+     * Clears held keyboard, mouse and controller inputs on the application thread after losing focus.
      */
     public void releaseInput() {
         input.clear();
