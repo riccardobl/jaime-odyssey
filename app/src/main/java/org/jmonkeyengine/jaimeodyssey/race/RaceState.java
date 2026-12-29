@@ -26,7 +26,6 @@ final class RaceState extends BaseAppState {
     private float resultTime;
     private float bonus;
     private boolean braking;
-    private boolean boosting;
     private float previousX;
     private float previousDistance;
     private float previousDrift;
@@ -139,10 +138,6 @@ final class RaceState extends BaseAppState {
         return braking;
     }
 
-    boolean isBoosting() {
-        return boosting;
-    }
-
     boolean canFlip() {
         return stunt.ready(motion);
     }
@@ -158,7 +153,7 @@ final class RaceState extends BaseAppState {
      * Returns to the dock without rebuilding the course or losing menu settings.
      */
     void reset() {
-        running = paused = braking = boosting = false;
+        running = paused = braking = false;
         input.clear();
         motion.reset();
         stunt.reset();
@@ -234,7 +229,7 @@ final class RaceState extends BaseAppState {
             System.out.println("SUNWAKE_BRAKE " + braking + " speed=" + speedKmh());
         }
         boolean slowing = braking || stunt.recovery() > .36f;
-        boosting = !slowing && (bonus > 0 || input.throttle() && energy > 0);
+        boolean boosting = !slowing && (bonus > 0 || input.throttle() && energy > 0);
         if (boosting && bonus <= 0) {
             energy = Math.max(0, energy - dt * .34f);
         }

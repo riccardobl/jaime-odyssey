@@ -53,13 +53,11 @@ final class RaceHud {
     private Label target;
     private Label toast;
     private Panel gauge;
-    private Label flip;
+    private Button flip;
     private Label brake;
-    private Label throttle;
     private int flipColor;
     private int controlPad;
     private boolean braking;
-    private boolean boosting;
     private Panel leg;
     private boolean showingStats;
 
@@ -312,29 +310,27 @@ final class RaceHud {
         bar(right - 115, 29, 115, 5, MUTED, 4);
         gauge = bar(right - 115, 29, 115, 5, MINT, 6);
         text("BOOST", right - 175, 40, 52, 26, 15, MINT, HAlignment.Right);
-        flipColor = MUTED;
-        braking = boosting = false;
-        if (touch) {
-            // A compact legend mirrors the virtual buttons without adding a second row of controls.
-            flip = text("X  FLIP", x - 127, 114, 84, 28, 17, MUTED, HAlignment.Center);
-            throttle = text("A  BOOST", x - 42, 114, 84, 28, 17, WHITE, HAlignment.Center);
-            brake = text("B  BRAKE", x + 43, 114, 84, 28, 17, WHITE, HAlignment.Center);
-        } else {
-            controlPad = pad;
-            brake = text("BRAKE", pad, 122, 94, 38, 18, WHITE, HAlignment.Center);
-            brake.setBackground(shape(INK, .74f));
-            Button button = new Button("FLIP");
-            button.setFont(body);
-            button.setFontSize(18);
-            button.setTextHAlignment(HAlignment.Center);
-            button.setTextVAlignment(VAlignment.Center);
-            button.setColor(Coast.color(INK));
-            button.setHighlightColor(Coast.color(0x235354));
-            button.setBackground(shape(MUTED, .86f));
-            button.addClickCommands((Button source) -> game.flip());
-            place(button, right - 94, 122, 94, 38, 16);
-            flip = button;
+        if (!touch) {
+            mouseControls(pad, right);
         }
+    }
+
+    private void mouseControls(int pad, int right) {
+        controlPad = pad;
+        braking = false;
+        brake = text("BRAKE", pad, 122, 94, 38, 18, WHITE, HAlignment.Center);
+        brake.setBackground(shape(INK, .74f));
+        flipColor = MUTED;
+        flip = new Button("FLIP");
+        flip.setFont(body);
+        flip.setFontSize(18);
+        flip.setTextHAlignment(HAlignment.Center);
+        flip.setTextVAlignment(VAlignment.Center);
+        flip.setColor(Coast.color(INK));
+        flip.setHighlightColor(Coast.color(0x235354));
+        flip.setBackground(shape(MUTED, .86f));
+        flip.addClickCommands((Button source) -> game.flip());
+        place(flip, right - 94, 122, 94, 38, 16);
     }
 
     // Mouse coordinates are in viewport pixels, the board uses scaled units.
@@ -349,6 +345,19 @@ final class RaceHud {
 
     boolean onFlip(float x, float y) {
         return !touch && over(x, y, w - controlPad - 94);
+    }
+
+    private void refreshMouseControls() {
+        int tint = !game.canFlip() ? MUTED : game.riskyFlip() ? CORAL : GOLD;
+        if (tint != flipColor) {
+            flipColor = tint;
+            flip.setBackground(shape(tint, .93f));
+            flip.setText(tint == CORAL ? "FLIP  !" : "FLIP");
+        }
+        if (braking != game.isBraking()) {
+            braking = game.isBraking();
+            brake.setBackground(shape(braking ? CORAL : INK, .86f));
+        }
     }
 
     private static void write(Label label, String message) {
@@ -376,27 +385,8 @@ final class RaceHud {
         if (state != 1) {
             return;
         }
-        int tint = !game.canFlip() ? MUTED : game.riskyFlip() ? CORAL : GOLD;
-        if (tint != flipColor) {
-            flipColor = tint;
-            if (touch) {
-                flip.setColor(Coast.color(tint));
-            } else {
-                flip.setBackground(shape(tint, .93f));
-            }
-            flip.setText((touch ? "X   " : "") + (tint == CORAL ? "FLIP  !" : "FLIP"));
-        }
-        if (braking != game.isBraking()) {
-            braking = game.isBraking();
-            if (touch) {
-                brake.setColor(Coast.color(braking ? CORAL : WHITE));
-            } else {
-                brake.setBackground(shape(braking ? CORAL : INK, .86f));
-            }
-        }
-        if (touch && boosting != game.isBoosting()) {
-            boosting = game.isBoosting();
-            throttle.setColor(Coast.color(boosting ? MINT : WHITE));
+        if (!touch) {
+            refreshMouseControls();
         }
         write(score, Long.toString(course.points()));
         write(progress, Integer.toString(course.bananas()));
