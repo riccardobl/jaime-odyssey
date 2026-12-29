@@ -62,7 +62,7 @@ public final class RaceLighting {
         post = new FilterPostProcessor(assets);
         post.setFrameBufferFormat(renderer.getBestColorTargetFormat(true, false, false));
         // Keep the four menu presets stable even if the settings file contains an invalid count.
-        setSamples(samples == 1 || samples == 2 || samples == 8 ? samples : 4);
+        setSamples(samples == 2 || samples == 4 || samples == 8 ? samples : 1);
         occlusion.setApproximateNormals(true);
         post.addFilter(occlusion);
         rays.setNbSamples(22);

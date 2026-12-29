@@ -64,7 +64,7 @@ final class RaceScene {
         this.stunt = stunt;
         AssetManager assetManager = app.getAssetManager();
         boolean instancing = app.getRenderer().getCaps().contains(Caps.MeshInstancing);
-        world = new RiverWorld(app, root, preferences.number("Samples", 4), instancing);
+        world = new RiverWorld(app, root, preferences.number("Samples", 1), instancing);
         lighting = world.lighting();
         Coast coast = world.coast();
         ghosts = new GhostFleet(assetManager, coast, root, app.getSettings().getString("GhostHost"));

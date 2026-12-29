@@ -55,15 +55,16 @@ async function session(restart) {
             assert.ok(events.includes('SUNWAKE_VSYNC true'));
             assert.ok(events.includes('SUNWAKE_FULLSCREEN false'));
             assert.ok(events.includes('SUNWAKE_PAINT 0'));
-            assert.ok(events.includes('SUNWAKE_MSAA 4'));
-            await click(600, 84, 'SUNWAKE_MSAA 8');
+            assert.ok(events.includes('SUNWAKE_MSAA 1'));
+            await click(600, 84, 'SUNWAKE_MSAA 2');
+            await click(600, 84, 'SUNWAKE_MSAA 4');
             await click(679, 35, 'SUNWAKE_PAINT 2');
             await click(195, 82, 'SUNWAKE_EFFECT 1 false');
             await click(315, 35, 'SUNWAKE_STATS true');
             await restartDisplay(434, 35);
         }
         assert.ok(events.includes('SUNWAKE_VSYNC false'));
-        assert.ok(events.includes('SUNWAKE_MSAA 8'));
+        assert.ok(events.includes('SUNWAKE_MSAA 4'));
         assert.ok(events.includes('SUNWAKE_PAINT 2'));
         assert.ok(events.includes('SUNWAKE_EFFECT 1 false'));
         if (restart) {

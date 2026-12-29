@@ -73,29 +73,32 @@ async function check(rejectMsaa) {
     console.log(JSON.stringify(initial));
     assert.deepEqual(errors, []);
     assert.equal(initial.queries, 0);
-    assert.ok(events.includes('SUNWAKE_MSAA 4'));
+    assert.ok(events.includes('SUNWAKE_MSAA 1'));
+    assert.equal(initial.rejected, 0);
+    assert.equal(initial.allocations.length, 0);
+    assert.equal(initial.resolves, 0);
+    assert.equal(initial.covered, 0);
     assert.ok(initial.uncovered > 0);
     assert.equal(initial.leaks, 0);
     if (rejectMsaa) {
-        assert.equal(initial.rejected, 1);
-        assert.ok(events.includes('SUNWAKE_MSAA 1'));
-        assert.equal(initial.resolves, 0);
-        assert.equal(initial.covered, 0);
-        await page.mouse.click(1020, 84);
-        await page.waitForTimeout(500);
-        const retry = await read();
-        assert.equal(retry.rejected, 2);
-        assert.equal(retry.queries, 0);
-        assert.equal(retry.resolves, 0);
-        assert.ok(retry.uncovered > initial.uncovered);
+        for (let attempt = 1; attempt <= 2; attempt++) {
+            events.length = 0;
+            await page.mouse.click(1020, 84);
+            await page.waitForTimeout(500);
+            const retry = await read();
+            assert.equal(retry.rejected, attempt);
+            assert.ok(events.includes('SUNWAKE_MSAA 1'));
+            assert.equal(retry.queries, 0);
+            assert.equal(retry.resolves, 0);
+            assert.equal(retry.covered, 0);
+            assert.ok(retry.uncovered > initial.uncovered);
+        }
         assert.deepEqual(errors, []);
         await page.close();
         return;
     }
-    assert.ok(initial.covered > 0);
-    assert.equal(initial.canvasAA, false);
-    assert.ok(initial.resolves > 0);
     const checkStorage = (state, preset, w, h, start = 0) => {
+        assert.equal(state.canvasAA, false);
         const expected = Math.min(preset, state.limit);
         const buffers = state.allocations.slice(start).filter(a => a.w === w && a.h === h);
         assert.equal(new Set(buffers.map(a => a.format)).size, 2);
@@ -105,7 +108,6 @@ async function check(rejectMsaa) {
         }
         console.log('Preset', preset, 'actual samples', buffers[0].actual);
     };
-    checkStorage(initial, 4, 1280, 720);
     const cycle = async n => {
         const start = (await read()).allocations.length;
         const change = page.waitForEvent('console', {
@@ -126,8 +128,7 @@ async function check(rejectMsaa) {
         if (n > 1) checkStorage(after, n, 1280, 720, start);
         assert.deepEqual(errors, []);
     };
-    await cycle(8);
-    await cycle(1);
+    for (const n of [2, 4, 8, 1]) await cycle(n);
     await page.keyboard.press('Enter');
     await page.waitForTimeout(500);
     await page.keyboard.press('Escape');

@@ -26,6 +26,14 @@ const wait = async marker => {
 };
 const cdp = await page.context().newCDPSession(page);
 const fingers = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints});
+async function checkResolution() {
+    const size = await page.locator('#jme').evaluate(canvas => {
+        const gl = canvas.getContext('webgl2');
+        return [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    });
+    const {width, height} = page.viewportSize();
+    assert.deepEqual(size, [width * 2, height * 2]);
+}
 async function play() {
     await page.getByRole('button', {name: 'Play', exact: true}).tap({timeout: 40000});
     await wait('READY');
@@ -35,6 +43,7 @@ async function play() {
 try {
     await page.goto(process.argv[2] || 'http://127.0.0.1:8080/');
     await play();
+    await checkResolution();
     await page.screenshot({path: 'build/touch-dock.png'});
     for (const enabled of [true, false]) {
         events.length = 0;
@@ -50,9 +59,9 @@ try {
         await page.waitForFunction(on => !!document.fullscreenElement === on, enabled, {timeout: 5000});
         await page.waitForTimeout(300);
     }
-    await wait('MSAA 4');
+    await wait('MSAA 1');
     // Cycle all fixed presets and return to the initial one before racing.
-    for (const preset of [8, 1, 2, 4]) {
+    for (const preset of [2, 4, 8, 1]) {
         events.length = 0;
         await page.touchscreen.tap(317, 173);
         await wait('MSAA ' + preset);
@@ -73,6 +82,7 @@ try {
     await wait('STATS true');
     await page.setViewportSize({width: 844, height: 390});
     await page.waitForTimeout(650);
+    await checkResolution();
     await page.screenshot({path: 'build/touch-landscape.png'});
     await page.touchscreen.tap(278, 27);
     await wait('STATS false');
