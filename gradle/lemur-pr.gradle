@@ -1,0 +1,8 @@
+// Remove this settings include once a Lemur release contains PR #127.
+File lemur = settings.ext.previewCheckout(
+    name: 'lemur',
+    upstream: 'https://github.com/jMonkeyEngine-Contributions/Lemur.git',
+    ref: 'refs/pull/127/head',
+    sparse: ['/*', '!/*/', '*.gradle', '/buildSrc/', '/src/']
+)
+settings.includeBuild(lemur)

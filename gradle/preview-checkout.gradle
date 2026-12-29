@@ -1,0 +1,74 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+// Keep a separate source tree per PR revision so an update cannot change a running build.
+settings.ext.previewCheckout = { Map<String, Object> spec ->
+    Closure<String> git = { File dir, String... args ->
+        org.gradle.process.ExecOutput result = providers.exec {
+            workingDir dir
+            commandLine(['git'] + args.toList())
+            environment 'GIT_TERMINAL_PROMPT', '0'
+            ignoreExitValue = true
+        }
+        if (result.result.get().exitValue != 0) {
+            throw new GradleException("Git ${args[0]} failed for ${spec.name} (${spec.ref}): " +
+                result.standardError.asText.get().trim())
+        }
+        result.standardOutput.asText.get().trim()
+    }
+
+    File cache = new File(settingsDir, '.gradle/preview')
+    File lastBuild = new File(cache, "${spec.name}-${spec.ref.replace('/', '-')}.head")
+    boolean offline = gradle.startParameter.offline
+    String commit
+    if (offline) {
+        if (!lastBuild.isFile()) {
+            throw new GradleException("Run once online to fetch ${spec.name} from ${spec.ref}")
+        }
+        commit = lastBuild.getText('UTF-8').trim()
+    } else {
+        String head = git(settingsDir, 'ls-remote', '--exit-code', '--refs', spec.upstream, spec.ref)
+        commit = head.tokenize()[0]
+    }
+    if (!(commit ==~ /[0-9a-f]{40}/)) {
+        throw new GradleException("Invalid Git revision for ${spec.name} from ${spec.ref}")
+    }
+
+    logger.lifecycle("Using ${spec.name} from ${spec.ref} at ${commit}")
+    File revision = new File(cache, commit)
+    File checkout = new File(revision, spec.name)
+    if (!checkout.isDirectory()) {
+        if (offline) {
+            throw new GradleException("Missing ${checkout}. Run once online to restore the checkout.")
+        }
+        Files.createDirectories(revision.toPath())
+        File work = Files.createTempDirectory(revision.toPath(), 'clone-').toFile()
+        try {
+            git(work, 'init', '--quiet')
+            git(work, 'config', 'core.longpaths', 'true')
+            git(work, 'remote', 'add', 'origin', spec.upstream)
+            if (spec.sparse) {
+                git(work, 'config', 'remote.origin.promisor', 'true')
+                git(work, 'config', 'remote.origin.partialclonefilter', 'blob:none')
+                git(work, 'sparse-checkout', 'set', '--no-cone', *spec.sparse)
+            }
+            // Fetch the head resolved for this build even if the PR advances during checkout.
+            git(work, 'fetch', '--depth=1', '--no-tags', 'origin', commit)
+            git(work, 'checkout', '--detach', 'FETCH_HEAD')
+            Files.move(work.toPath(), checkout.toPath())
+        } finally {
+            if (work.exists()) {
+                work.deleteDir()
+            }
+        }
+    }
+    if (git(checkout, 'rev-parse', 'HEAD') != commit) {
+        throw new GradleException("Unexpected revision in ${checkout}. Remove the cache and retry.")
+    }
+    if (!offline && (!lastBuild.isFile() || lastBuild.getText('UTF-8').trim() != commit)) {
+        File marker = Files.createTempFile(cache.toPath(), 'head-', '.tmp').toFile()
+        marker.setText(commit, 'UTF-8')
+        Files.move(marker.toPath(), lastBuild.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+    checkout
+}

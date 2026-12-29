@@ -1,0 +1,24 @@
+// Remove this settings include once the engine and both image plugins contain PR #3132.
+File engine = settings.ext.previewCheckout(
+    name: 'jmonkeyengine',
+    upstream: 'https://github.com/jMonkeyEngine/jmonkeyengine.git',
+    ref: 'refs/pull/3132/head',
+    // Keep all project descriptors but omit example assets and test data.
+    sparse: ['/*', '!/*/', '*.gradle', 'gradle.properties', '/gradle/', '/lib/android.jar',
+             '/jme3-nativeimage-plugin/', '/jme3-webimage-plugin/', '/jme3-core/', '/jme3-webgl2/',
+             '/jme3-networking/', '/jme3-plugins/', '/jme3-plugins-json*/', '/jme3-effects/', '/jme3-jogg/',
+             '/jme3-terrain/', '/jme3-jbullet/', '/jme3-desktop/', '/jme3-lwjgl3/', '/jme3-ios/', '/jme3-android/']
+)
+settings.pluginManagement.includeBuild(new File(engine, 'jme3-webimage-plugin').absolutePath)
+settings.pluginManagement.includeBuild(new File(engine, 'jme3-nativeimage-plugin').absolutePath)
+
+// Scope substitution to this game's version. Lemur compiles against the Java 8 API of jME 3.5.
+String version = providers.gradleProperty('jmeVersion').get()
+settings.includeBuild(engine) {
+    dependencySubstitution {
+        ['webgl2', 'networking', 'plugins', 'plugins-json', 'plugins-json-gson', 'effects', 'jogg', 'jbullet', 'core',
+         'terrain', 'desktop', 'lwjgl3', 'android', 'ios'].each { String name ->
+            substitute module("org.jmonkeyengine:jme3-${name}:${version}") using project(":jme3-${name}")
+        }
+    }
+}

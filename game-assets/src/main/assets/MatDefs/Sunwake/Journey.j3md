@@ -1,0 +1,22 @@
+MaterialDef Journey {
+    MaterialParameters {
+        TextureCubeMap Texture
+        Vector3 NormalScale
+        Vector4 Climate
+        Vector2 Orbit
+    }
+    Technique {
+        VertexShader GLSL300 GLSL150 GLSL100 : MatDefs/Sunwake/Journey.vert
+        FragmentShader GLSL300 GLSL150 GLSL100 : MatDefs/Sunwake/Journey.frag
+        WorldParameters {
+            ViewMatrix
+            ProjectionMatrix
+            WorldMatrixInverse
+            CameraPosition
+        }
+        RenderState {
+            DepthWrite Off
+            DepthFunc Equal
+        }
+    }
+}
