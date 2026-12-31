@@ -7,7 +7,7 @@ gradle.projectsEvaluated {
     def desktop = root.findProject(':platform-desktop')
     if (desktop?.tasks?.names?.contains('releaseDesktop')) {
         def runners = ['windows-x64': 'windows-2025', 'linux-proton-x64': 'ubuntu-24.04', 'linux-x64': 'ubuntu-24.04',
-                       'linux-arm64': 'ubuntu-24.04-arm', 'macos-x64': 'macos-15-intel', 'macos-arm64': 'macos-15']
+                       'linux-arm64': 'ubuntu-24.04-arm', 'macos-x64': 'macos-15-intel', 'macos-arm64': 'macos-latest']
         desktop.ext.jmeStandaloneTargets.each { target ->
             entries << [target: target, runner: runners[target], task: ':platform-desktop:releaseDesktop']
         }
@@ -17,7 +17,7 @@ gradle.projectsEvaluated {
     }
     def iosTask = System.getenv('SIGN_IOS') == 'true' ? 'buildIosApp' : 'linkApp'
     if (root.findProject(':platform-ios')?.tasks?.names?.contains(iosTask)) {
-        entries << [target: 'ios', runner: 'macos-15', task: ":platform-ios:${iosTask}"]
+        entries << [target: 'ios', runner: 'macos-latest', task: ":platform-ios:${iosTask}"]
     }
     root.tasks.register('gameReleaseMatrix') {
         doLast {
